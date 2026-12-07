@@ -307,7 +307,7 @@ result carries `"warning": "places_unavailable"`.
 
 | Model arguments | Constructor options |
 |---|---|
-| `query`, `latitude` + `longitude` (both or neither), `radius` (1-50000 m, needs a point), `user_location` (`city`, `region`, `country`, `timezone`) | `places` (e.g. `{"count": 5, "max_reviews": 0}`), `web_search` (e.g. `{"enable": True, "count": 3}`; off by default), `timeout` |
+| `query`, `latitude` + `longitude` (both or neither), `radius` (1-50000 m, needs a point), `user_location` (`city`, `region`, `country`, `timezone`) | `places` (e.g. `{"count": 5}`), `web_search` (e.g. `{"enable": True, "count": 3}`; off by default), `timeout` |
 
 ```python
 tool = OctenPlaceSearch(places={"count": 5})

@@ -662,7 +662,7 @@ class OctenPlaceSearch(_OctenVerticalTool):
 
             from langchain_octen import OctenPlaceSearch
 
-            tool = OctenPlaceSearch(places={"count": 5, "max_reviews": 0})
+            tool = OctenPlaceSearch(places={"count": 5})
     """
 
     name: str = "octen_place_search"
@@ -687,7 +687,7 @@ class OctenPlaceSearch(_OctenVerticalTool):
     args_schema: Type[BaseModel] = OctenPlaceSearchInput
 
     places: Optional[Dict[str, Any]] = None
-    """Per-place options, e.g. ``{"count": 5, "max_reviews": 0}``."""
+    """Per-place options, e.g. ``{"count": 5}``."""
     web_search: Optional[Dict[str, Any]] = None
     """Web results alongside the places, e.g. ``{"enable": True, "count": 3}``. Off by
     default."""

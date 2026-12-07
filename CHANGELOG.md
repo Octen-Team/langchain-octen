@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2
+
+### Changed
+
+- The `OctenPlaceSearch` examples no longer pass `places.max_reviews`, which the public
+  Octen API reference does not document. `octen` 0.15.0 removes it, so with that version
+  `OctenPlaceSearch` refuses a `places` dict that still carries it when the tool is
+  constructed, before any search runs. Remove `max_reviews` from your configuration first.
+
 ## 0.4.1
 
 ### Added
