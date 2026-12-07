@@ -21,8 +21,11 @@ jobs:
         id: poetry-python
         with:
           python-version: "3.12"
+      # virtualenv 21.16 creates environments for Python 3.10+ only; keep 3.9 in the matrix.
       - name: Install Poetry
-        run: pipx install --python "${{ steps.poetry-python.outputs.python-path }}" "poetry==2.3.3"
+        run: |
+          pipx install --python "${{ steps.poetry-python.outputs.python-path }}" "poetry==2.3.3"
+          pipx inject poetry "virtualenv<21.16"
       - uses: actions/setup-python@v5
         id: python
         with:
