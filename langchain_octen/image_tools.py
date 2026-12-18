@@ -320,7 +320,7 @@ class OctenImageSearch(_OctenVerticalTool):
         if request_id:
             details.append(f"request_id {request_id}")
         upstream = getattr(exc, "message", None)
-        if isinstance(upstream, str) and _LOCATION_ERROR.fullmatch(upstream):
+        if status == 400 and isinstance(upstream, str) and _LOCATION_ERROR.fullmatch(upstream):
             return f"Image search by image URL failed ({', '.join(details)}). {upstream}"
         if MAY_HAVE_BEEN_SENT in message:
             # Possibly billed: no suggestion to try again, only the warning.

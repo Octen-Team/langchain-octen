@@ -1774,3 +1774,15 @@ def test_option_error_does_not_echo_key(tool_cls: Type[Tool], bad: Dict[str, Any
     with pytest.raises(ValueError) as exc_info:
         tool_cls(octen_api_key=secret, **bad)
     assert secret not in str(exc_info.value) and secret not in repr(exc_info.value)
+
+
+@pytest.mark.parametrize("status", [413, 429, 503])
+def test_image_url_location_message_with_another_status_keeps_the_fixed_message(
+    status: int, sync_client: MagicMock
+) -> None:
+    exc = OctenAPIError(LOCATION_400, status_code=status, request_id="r")
+    _img_search(sync_client).side_effect = exc
+
+    result = _image().invoke({"image_url": SIGNED_URL})
+
+    assert isinstance(result, str) and "Param" not in result, result

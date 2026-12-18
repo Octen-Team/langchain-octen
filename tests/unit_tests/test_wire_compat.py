@@ -30,6 +30,7 @@ from langchain_octen import (
     OctenSearchPremier,
     OctenSearchResults,
 )
+from langchain_octen._utilities import OctenSearchAPIWrapper
 
 KEY = SecretStr("test-api-key-12345")
 CANNED = {
@@ -550,3 +551,13 @@ def test_bad_user_location_goes_back_to_the_model_from_broad_search() -> None:
 
     assert isinstance(result, str)
     assert "user_location" in result
+
+
+def test_wrapper_does_not_drop_a_non_string_location_field() -> None:
+    # Only None and blank strings are left out; anything else goes to the SDK, which rejects it.
+    seen: List[Call] = []
+    wrapper = OctenSearchAPIWrapper(octen_api_key=KEY)
+    with patch("octen.core.http_client.HTTPClient.request", _fake_request(seen)):
+        with pytest.raises(Exception):
+            wrapper.results("q", user_location={"city": 123, "country": "US"})
+    assert seen == []

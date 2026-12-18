@@ -138,7 +138,7 @@ def _user_location(value: Any) -> Optional[Dict[str, Any]]:
     fields = {
         key: item
         for key, item in (value or {}).items()
-        if key != "type" and isinstance(item, str) and item.strip()
+        if key != "type" and item is not None and not (isinstance(item, str) and not item.strip())
     }
     return {"type": "approximate", **fields} if fields else None
 
