@@ -46,7 +46,7 @@ from langchain_octen.vertical_tools import (
 )
 
 # Limits from https://docs.octen.ai/api-reference/image-search.md
-_IMAGE_MAX_COUNT = 10
+_IMAGE_MAX_COUNT = 30
 _IMAGE_MAX_DOMAINS = 10
 # The image is the model's choice, so these rejections go back to it.
 _IMAGE_INPUT_HINTS = {
@@ -60,6 +60,12 @@ _IMAGE_INPUT_HINTS = {
 _IMAGE_REJECTED = frozenset({400, 422})
 _IMAGE_URL_HINT = "The image URL was rejected: try another image URL."
 _UNAVAILABLE = "The image search service is temporarily unavailable."
+# The API's user_location 400s: a fixed template that never echoes the value. The character
+# set keeps any URL out, so these can reach the model on an image URL call.
+_LOCATION_ERROR = re.compile(
+    r"(?:Invalid params\. )?Param user_location\.(?:type|city|region|country|timezone) "
+    r"must be [A-Za-z0-9 ,.-]+"
+)
 
 # --- Image Search ------------------------------------------------------------------------
 
@@ -284,7 +290,7 @@ class OctenImageSearch(_OctenVerticalTool):
     args_schema: Type[BaseModel] = OctenImageSearchInput
 
     count: Optional[Annotated[int, Field(ge=1, le=_IMAGE_MAX_COUNT, strict=True)]] = None
-    """Number of results (1-10). Unset uses the server default (5)."""
+    """Number of results (1-30). Unset uses the server default (5)."""
     safesearch: Optional[Literal["off", "strict"]] = None
     """Adult content filter. Unset uses the server default (``strict``)."""
 
@@ -313,6 +319,9 @@ class OctenImageSearch(_OctenVerticalTool):
             details.append(f"status {status}")
         if request_id:
             details.append(f"request_id {request_id}")
+        upstream = getattr(exc, "message", None)
+        if isinstance(upstream, str) and _LOCATION_ERROR.fullmatch(upstream):
+            return f"Image search by image URL failed ({', '.join(details)}). {upstream}"
         if MAY_HAVE_BEEN_SENT in message:
             # Possibly billed: no suggestion to try again, only the warning.
             return f"Image search by image URL failed ({', '.join(details)}). {MAY_HAVE_BEEN_SENT}"
