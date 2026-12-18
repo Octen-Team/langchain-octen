@@ -13,6 +13,11 @@ from langchain_core.tools import BaseTool, ToolException
 from pydantic import BaseModel, Field, SecretStr
 
 from langchain_octen._utilities import SEARCH_TYPE_DEPRECATION, OctenSearchAPIWrapper
+from langchain_octen.vertical_tools import (
+    _USER_LOCATION_DESCRIPTION,
+    OctenUserLocation,
+    _format_validation_error,
+)
 
 
 class OctenSearchInput(BaseModel):
@@ -29,6 +34,9 @@ class OctenSearchInput(BaseModel):
     exclude_domains: Optional[List[str]] = Field(
         default=None,
         description="Optional list of domains to exclude from results.",
+    )
+    user_location: Optional[OctenUserLocation] = Field(
+        default=None, description=_USER_LOCATION_DESCRIPTION
     )
 
 
@@ -75,6 +83,7 @@ class OctenSearchResults(BaseTool):
     )
     args_schema: Type[BaseModel] = OctenSearchInput
     handle_tool_error: bool = True
+    handle_validation_error: Any = _format_validation_error
 
     api_wrapper: OctenSearchAPIWrapper = Field(default=None, exclude=True)  # type: ignore[assignment]
 
@@ -134,12 +143,16 @@ class OctenSearchResults(BaseTool):
         query: str,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
+        user_location: Optional[OctenUserLocation] = None,
         run_manager: Optional[CallbackManagerForToolRun] = None,
     ) -> List[Dict[str, Any]]:
         """Synchronously execute search."""
         try:
             results = self.api_wrapper.results(
-                query, include_domains=include_domains, exclude_domains=exclude_domains
+                query,
+                include_domains=include_domains,
+                exclude_domains=exclude_domains,
+                user_location=user_location,
             )
         except Exception as e:
             return [{"error": str(e)}]
@@ -152,12 +165,16 @@ class OctenSearchResults(BaseTool):
         query: str,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
+        user_location: Optional[OctenUserLocation] = None,
         run_manager: Optional[AsyncCallbackManagerForToolRun] = None,
     ) -> List[Dict[str, Any]]:
         """Asynchronously execute search."""
         try:
             results = await self.api_wrapper.results_async(
-                query, include_domains=include_domains, exclude_domains=exclude_domains
+                query,
+                include_domains=include_domains,
+                exclude_domains=exclude_domains,
+                user_location=user_location,
             )
         except Exception as e:
             return [{"error": str(e)}]

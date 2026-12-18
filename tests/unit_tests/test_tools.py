@@ -546,3 +546,9 @@ class TestSearchTypeDeprecation:
         results = tool.invoke({"query": "test", "include_domain": ["a.com"]})
 
         assert isinstance(results, list) and len(results) == 2
+
+
+def test_search_tool_exposes_user_location_to_the_model() -> None:
+    tool = OctenSearchResults(octen_api_key=SecretStr("k"))
+
+    assert tool.args["user_location"]["description"] == "The approximate location of the user."

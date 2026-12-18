@@ -184,7 +184,9 @@ IMAGE_OPTIONS: Dict[str, Any] = {"count": 3, "safesearch": "off"}
 def test_image_name_and_model_args() -> None:
     tool = _image()
     assert tool.name == "octen_image_search"
-    assert set(tool.args) == {"query", "image_url", "include_domains", "exclude_domains"}
+    assert set(tool.args) == {
+        "query", "image_url", "include_domains", "exclude_domains", "user_location"
+    }
 
 
 def test_image_description_names_inputs_and_no_developer_option() -> None:
@@ -270,7 +272,9 @@ def test_image_forwarded_names_are_sdk_parameters() -> None:
     from octen.async_client import AsyncImageSearchResource
     from octen.resources.image_search import ImageSearchResource
 
-    sent = {"query", "image_url", "include_domains", "exclude_domains", "timeout"} | set(
+    sent = {
+        "query", "image_url", "include_domains", "exclude_domains", "user_location", "timeout"
+    } | set(
         _image()._developer_options
     )
     for cls in (ImageSearchResource, AsyncImageSearchResource):
@@ -523,7 +527,7 @@ def test_image_https_urls_accepted(url: str, sync_client: MagicMock) -> None:
     ("options", "bad_name"),
     [
         ({"count": 0}, "count"),
-        ({"count": 11}, "count"),
+        ({"count": 31}, "count"),
         ({"count": True}, "count"),
         ({"count": "5"}, "count"),
         ({"count": 5.0}, "count"),
@@ -548,7 +552,7 @@ def test_image_invalid_developer_option_raises(
 
 @pytest.mark.parametrize(
     "options",
-    [{"count": 1}, {"count": 10}, {"safesearch": "strict"}, IMAGE_OPTIONS, {"timeout": 0.5}],
+    [{"count": 1}, {"count": 30}, {"safesearch": "strict"}, IMAGE_OPTIONS, {"timeout": 0.5}],
     ids=repr,
 )
 def test_image_valid_developer_options_accepted(options: Dict[str, Any]) -> None:
@@ -972,6 +976,44 @@ def test_image_url_input_rejection_suggests_another_image(
 
     assert isinstance(result, str) and "another image URL" in result, result
     assert UNAVAILABLE not in result, result
+
+
+# Verbatim 400 message the API returned for user_location.country="asdf"
+# on /image-search (2026-12-17).
+LOCATION_400 = (
+    "Invalid params. Param user_location.country must be an ISO 3166-1 alpha-2 code or a "
+    "country name, e.g. US, KR, United States"
+)
+CITY_400 = "Invalid params. Param user_location.city must be at most 100 characters"
+
+
+def test_image_url_location_error_goes_to_the_model(sync_client: MagicMock) -> None:
+    exc = OctenAPIError(LOCATION_400, status_code=400, request_id="rid-loc")
+    _img_search(sync_client).side_effect = exc
+
+    result = _image().invoke({"image_url": SIGNED_URL, "user_location": {"country": "asdf"}})
+
+    expected = "Image search by image URL failed (OctenAPIError, status 400, request_id rid-loc). "
+    assert result == expected + LOCATION_400
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Invalid params. Param inputs must not be empty",
+        f"Invalid params. Param user_location.city must be {SIGNED_URL}",
+        CITY_400 + " https://other.example.com/a.png",
+        CITY_400 + "\nhttps://other.example.com/a.png",
+    ],
+    ids=["not-location", "url-inside", "url-after", "url-after-newline"],
+)
+def test_image_url_other_400s_keep_the_fixed_message(message: str, sync_client: MagicMock) -> None:
+    _img_search(sync_client).side_effect = OctenAPIError(message, status_code=400, request_id="r")
+
+    result = _image().invoke({"image_url": SIGNED_URL})
+
+    assert isinstance(result, str) and "another image URL" in result, result
+    assert "https" not in result and "Param" not in result, result
 
 
 def test_image_url_timeout_keeps_billing_warning(sync_client: MagicMock) -> None:
@@ -1732,3 +1774,15 @@ def test_option_error_does_not_echo_key(tool_cls: Type[Tool], bad: Dict[str, Any
     with pytest.raises(ValueError) as exc_info:
         tool_cls(octen_api_key=secret, **bad)
     assert secret not in str(exc_info.value) and secret not in repr(exc_info.value)
+
+
+@pytest.mark.parametrize("status", [413, 429, 503])
+def test_image_url_location_message_with_another_status_keeps_the_fixed_message(
+    status: int, sync_client: MagicMock
+) -> None:
+    exc = OctenAPIError(LOCATION_400, status_code=status, request_id="r")
+    _img_search(sync_client).side_effect = exc
+
+    result = _image().invoke({"image_url": SIGNED_URL})
+
+    assert isinstance(result, str) and "Param" not in result, result

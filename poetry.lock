@@ -1135,14 +1135,14 @@ files = [
 
 [[package]]
 name = "octen"
-version = "0.13.1"
+version = "0.16.4"
 description = "Official Python SDK for Octen API - Web Search, URL Extract, Text/VL Embeddings, and LLM Chat"
 optional = false
 python-versions = ">=3.8"
 groups = ["main"]
 files = [
-    {file = "octen-0.13.1-py3-none-any.whl", hash = "sha256:26a2c9c20cfe5cb45dd40fe653e39076d3b169c77102e1a461887d2b3d24cd70"},
-    {file = "octen-0.13.1.tar.gz", hash = "sha256:09bf2ed3ff4249b11ace8f73adbf6682b078f10a47f7c901ecc774bc79e2b807"},
+    {file = "octen-0.16.4-py3-none-any.whl", hash = "sha256:b7268ebd143b76a1c2f584b5f73fd34018791324dfca10caa77c31b0854eda36"},
+    {file = "octen-0.16.4.tar.gz", hash = "sha256:c0127edfd21c498e0ae275ebe3df90c5f9547f4a23735ea874c5fdb118f0609d"},
 ]
 
 [package.dependencies]
@@ -2794,4 +2794,4 @@ cffi = ["cffi (>=1.17,<2.0) ; platform_python_implementation != \"PyPy\" and pyt
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.9,<4.0"
-content-hash = "bdd51230ed2ab2bcb48830436e61862e5bb04b26a03dff4e52fe5ea52eed4f35"
+content-hash = "fa550544a043e6809cbc193c9aa00050dceae4c50b8cc70474961bb7c8c059ae"

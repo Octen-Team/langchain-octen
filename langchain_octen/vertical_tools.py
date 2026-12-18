@@ -12,7 +12,7 @@ import logging
 import math
 import re
 from datetime import datetime
-from typing import Any, ClassVar, Dict, List, Literal, Optional, Tuple, Type, Union
+from typing import Any, ClassVar, Dict, List, Literal, Mapping, Optional, Tuple, Type, Union
 
 import octen
 from langchain_core.callbacks import (
@@ -107,6 +107,53 @@ def _route(exc: Exception) -> Optional[str]:
 _PLACEHOLDER_QUERY = "placeholder"
 
 
+class OctenUserLocation(BaseModel):
+    """The approximate location of the user."""
+
+    # A misspelt argument must reach the model as an error, not run an unfiltered search.
+    model_config = ConfigDict(extra="forbid")
+
+    type: Optional[Literal["approximate"]] = Field(
+        default=None,
+        description="The kind of location. The only accepted value is approximate.",
+    )
+    city: Optional[str] = Field(default=None, description="Free text city name.")
+    region: Optional[str] = Field(
+        default=None, description="Free text region, such as a state or province."
+    )
+    country: Optional[str] = Field(
+        default=None,
+        description="A two-letter ISO 3166-1 alpha-2 country code, or a country name.",
+    )
+    timezone: Optional[str] = Field(default=None, description="An IANA time zone.")
+
+
+_USER_LOCATION_DESCRIPTION = "The approximate location of the user."
+
+
+_LOCATION_FIELDS = ("city", "region", "country", "timezone")
+
+
+def _user_location(value: Any) -> Any:
+    """Return the request's user_location, or ``None`` when no field has a value."""
+    if isinstance(value, BaseModel):
+        value = value.model_dump()
+    if value is None:
+        return None
+    if not isinstance(value, Mapping) or value.get("type") not in (None, "approximate"):
+        return value  # sent as given, so the SDK rejects it rather than searching without it
+    fields = {
+        key: item
+        for key, item in value.items()
+        if key != "type"
+        and not (
+            key in _LOCATION_FIELDS
+            and (item is None or (isinstance(item, str) and not item.strip()))
+        )
+    }
+    return {"type": "approximate", **fields} if fields else None
+
+
 class OctenFilteredSearchInput(BaseModel):
     """Model-facing arguments shared by Broad, News and Business search."""
 
@@ -131,6 +178,14 @@ class OctenFilteredSearchInput(BaseModel):
     language: Optional[List[str]] = Field(default=None, description=_LANGUAGE_DESCRIPTION)
 
 
+class OctenBroadSearchInput(OctenFilteredSearchInput):
+    """Model-facing arguments of Broad search: the shared filters plus user_location."""
+
+    user_location: Optional[OctenUserLocation] = Field(
+        default=None, description=_USER_LOCATION_DESCRIPTION
+    )
+
+
 class OctenSearchPremierInput(BaseModel):
     """Model-facing arguments of Web Search Premier: the same as ``octen_search``."""
 
@@ -148,6 +203,9 @@ class OctenSearchPremierInput(BaseModel):
         max_length=1200,
         description="Drop results from these domains.",
     )
+    user_location: Optional[OctenUserLocation] = Field(
+        default=None, description=_USER_LOCATION_DESCRIPTION
+    )
 
 
 class OctenPulseSearchInput(BaseModel):
@@ -160,20 +218,6 @@ class OctenPulseSearchInput(BaseModel):
         min_length=1,
         max_length=500,
         description="What to find the address for, e.g. 'github docs'. Max 500 characters.",
-    )
-
-
-class OctenUserLocation(BaseModel):
-    """Approximate location of the user, for when coordinates are unknown."""
-
-    # A misspelt argument must reach the model as an error, not run an unfiltered search.
-    model_config = ConfigDict(extra="forbid")
-
-    city: Optional[str] = Field(default=None, description="City name.")
-    region: Optional[str] = Field(default=None, description="State, province or region.")
-    country: Optional[str] = Field(default=None, description="Country name or code.")
-    timezone: Optional[str] = Field(
-        default=None, description="IANA timezone, e.g. 'Asia/Tokyo'."
     )
 
 
@@ -210,8 +254,7 @@ class OctenPlaceSearchInput(BaseModel):
     )
     user_location: Optional[OctenUserLocation] = Field(
         default=None,
-        description="Approximate location, for when coordinates are unknown. No distance "
-        "is returned without coordinates.",
+        description=_USER_LOCATION_DESCRIPTION + " No distance is returned without coordinates.",
     )
 
     @model_validator(mode="after")
@@ -333,6 +376,8 @@ class _OctenVerticalTool(BaseTool):
     def _request(self, model_args: Dict[str, Any]) -> Dict[str, Any]:
         kwargs: Dict[str, Any] = {}
         for key, value in model_args.items():
+            if key == "user_location":
+                value = _user_location(value)
             if value is None:
                 continue
             if isinstance(value, BaseModel):
@@ -467,7 +512,7 @@ class OctenBroadSearch(_OctenVerticalTool):
         "RESULTS are grouped per sub-query and NOT deduplicated: the same URL may appear "
         "under several sub-queries."
     )
-    args_schema: Type[BaseModel] = OctenFilteredSearchInput
+    args_schema: Type[BaseModel] = OctenBroadSearchInput
 
     count: Optional[int] = None
     """Results per sub-query (1-100); the maximum when ``result_type`` is ``"dynamic"``.
@@ -572,7 +617,7 @@ class OctenBusinessSearch(_OctenVerticalTool):
         "USE FOR any question about a company or the people in one, including the "
         "numbers: revenue, net income, gross profit by quarter and year, share price and "
         "52-week range, funding rounds and who led them, headcount and web traffic, key "
-        "people and their titles, career history, recent announcements. Also \"what does "
+        'people and their titles, career history, recent announcements. Also "what does '
         'this company do", due diligence, and how two of them compare. The card already '
         'holds those figures, so a question like "what was their revenue last quarter" '
         "is one call here.\n\n"
@@ -695,13 +740,6 @@ class OctenPlaceSearch(_OctenVerticalTool):
     _sdk_method: ClassVar[Tuple[str, str]] = ("place_search", "search")
     _request_model: ClassVar[Any] = octen.PlaceSearchRequest
     _developer_options: ClassVar[Tuple[str, ...]] = ("places", "web_search")
-
-    def _request(self, model_args: Dict[str, Any]) -> Dict[str, Any]:
-        kwargs = super()._request(model_args)
-        location = kwargs.pop("user_location", None)
-        if location:
-            kwargs["user_location"] = {"type": "approximate", **location}
-        return kwargs
 
 
 class OctenSearchPremier(_OctenVerticalTool):

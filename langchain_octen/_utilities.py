@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, SecretStr, model_validator
 
 from langchain_octen._client import async_client, sync_client
+from langchain_octen.vertical_tools import _user_location
 
 SEARCH_TYPE_DEPRECATION = (
     "search_type is ignored: the Octen API no longer accepts it. "
@@ -67,6 +68,7 @@ class OctenSearchAPIWrapper(BaseModel):
         *,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
+        user_location: Any = None,
     ) -> Dict[str, Any]:
         """Build kwargs dict for the SDK search call."""
         # search_type is deliberately not forwarded: octen>=0.5 rejects it.
@@ -79,6 +81,9 @@ class OctenSearchAPIWrapper(BaseModel):
             kwargs["include_domains"] = inc
         if exc:
             kwargs["exclude_domains"] = exc
+        location = _user_location(user_location)
+        if location is not None:
+            kwargs["user_location"] = location
 
         if self.include_text:
             kwargs["include_text"] = self.include_text
@@ -134,10 +139,14 @@ class OctenSearchAPIWrapper(BaseModel):
         *,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
+        user_location: Any = None,
     ) -> List[Dict[str, Any]]:
         """Execute a synchronous search and return cleaned results."""
         kwargs = self._build_search_kwargs(
-            query, include_domains=include_domains, exclude_domains=exclude_domains
+            query,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            user_location=user_location,
         )
         client = sync_client(self.octen_api_key)
         try:
@@ -152,10 +161,14 @@ class OctenSearchAPIWrapper(BaseModel):
         *,
         include_domains: Optional[List[str]] = None,
         exclude_domains: Optional[List[str]] = None,
+        user_location: Any = None,
     ) -> List[Dict[str, Any]]:
         """Execute an asynchronous search and return cleaned results."""
         kwargs = self._build_search_kwargs(
-            query, include_domains=include_domains, exclude_domains=exclude_domains
+            query,
+            include_domains=include_domains,
+            exclude_domains=exclude_domains,
+            user_location=user_location,
         )
         client = async_client(self.octen_api_key)
         try:
