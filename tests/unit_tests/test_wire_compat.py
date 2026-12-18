@@ -506,7 +506,7 @@ def test_blank_user_location_fields_are_dropped(name: str) -> None:
     location = {"city": "  ", "country": "US", "region": " Bavaria "}
     _, body = _post_body(make(), {"query": "q", "user_location": location})
 
-    # Blank fields are dropped; other values are sent as given (R1).
+    # Blank fields are dropped; other values are sent as given.
     assert body["user_location"] == {"type": "approximate", "country": "US", "region": " Bavaria "}
 
 

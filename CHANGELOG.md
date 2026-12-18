@@ -14,6 +14,8 @@
 
 ### Changed
 
+- `OctenSearchResults` returns an argument validation error to the model as text
+  (`"Invalid tool input: ..."`), as the other tools do; it used to raise.
 - `OctenImageSearch` accepts `count` up to 30 (was 10), the API's limit.
 - `OctenPlaceSearch` leaves out blank `user_location` fields: `{"city": ""}` used to be sent.
 - `user_location` field descriptions now match the Octen SDKs.
