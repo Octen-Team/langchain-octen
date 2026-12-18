@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.3
+
+### Added
+
+- `user_location` (the approximate location of the user) on `OctenSearchResults`,
+  `OctenSearchPremier`, `OctenBroadSearch` (sent in `search_options`) and
+  `OctenImageSearch`, as a model argument like the one `OctenPlaceSearch` already had. The
+  tool sets `type` to `"approximate"` and leaves out blank fields; with no field set,
+  nothing is sent. `OctenSearchAPIWrapper.results()` and `results_async()` take it too.
+- On an `image_url` call, a 400 about `user_location` now reaches the model with the API's
+  message instead of the advice to try another image.
+
+### Changed
+
+- `OctenImageSearch` accepts `count` up to 30 (was 10), the API's limit.
+- `OctenPlaceSearch` leaves out blank `user_location` fields: `{"city": ""}` used to be sent.
+- `user_location` field descriptions now match the Octen SDKs.
+- Requires `octen>=0.16.4,<1.0.0`: `user_location` on these endpoints first shipped in
+  0.16.4. That range includes octen 0.15.0, so the `places.max_reviews` note under 0.4.2
+  applies.
+
 ## 0.4.2
 
 ### Changed

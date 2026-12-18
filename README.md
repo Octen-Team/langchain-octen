@@ -83,6 +83,19 @@ agent = create_agent(model=llm, tools=[tool])
 response = agent.invoke({"messages": [{"role": "user", "content": "What happened in AI today?"}]})
 ```
 
+### User location
+
+`OctenSearchResults`, `OctenSearchPremier`, `OctenBroadSearch` and `OctenImageSearch` take
+an optional `user_location` model argument: the approximate location of the user, with
+`city`, `region`, `country` (a two-letter ISO 3166-1 alpha-2 code or a country name) and
+`timezone` (an IANA time zone). The tool sets `type` to `"approximate"` and leaves out
+blank fields; with no field set, nothing is sent. The API checks the values, and a 400
+naming the field goes back to the model.
+
+There is no constructor option for it. To tell the model where the user is, put it in the
+system prompt, for example "The user is in San Francisco, California, US.", and the model
+passes it on questions where the location matters.
+
 ### Async Support
 
 ```python
@@ -215,7 +228,7 @@ The model gets the same arguments as `octen_search`; everything else is yours.
 
 | Model arguments | Constructor options |
 |---|---|
-| `query`, `include_domains`, `exclude_domains` | `count` (1-100), `result_type` (`"standard"` or `"dynamic"`), `highlight`, `full_content` (only the `enable` and `max_tokens` keys), `include_text`, `exclude_text` (up to 5, 30 characters each), `language` (ISO 639-1 codes), `time_basis`, `time_range`, `start_time`, `end_time` (RFC 3339, e.g. `2025-01-01T00:00:00Z`), `format`, `safesearch`, `include_images`, `timeout` |
+| `query`, `include_domains`, `exclude_domains`, `user_location` | `count` (1-100), `result_type` (`"standard"` or `"dynamic"`), `highlight`, `full_content` (only the `enable` and `max_tokens` keys), `include_text`, `exclude_text` (up to 5, 30 characters each), `language` (ISO 639-1 codes), `time_basis`, `time_range`, `start_time`, `end_time` (RFC 3339, e.g. `2025-01-01T00:00:00Z`), `format`, `safesearch`, `include_images`, `timeout` |
 
 `result_type="dynamic"` returns only relevant results, up to `count`, and adjusts the
 highlight length per result. Unlike `OctenSearchResults`, the constructor takes no
@@ -235,7 +248,7 @@ results grouped per sub-query (`data.queries`, `data.search_results`; not dedupl
 
 | Model arguments | Constructor options |
 |---|---|
-| `query`, `include_domains`, `exclude_domains`, `time_range`, `language` | `count` (per sub-query, 1-100), `result_type` (`"standard"` or `"dynamic"`), `max_queries` (1-30), `highlight`, `full_content`, `timeout` |
+| `query`, `include_domains`, `exclude_domains`, `time_range`, `language`, `user_location` | `count` (per sub-query, 1-100), `result_type` (`"standard"` or `"dynamic"`), `max_queries` (1-30), `highlight`, `full_content`, `timeout` |
 
 `result_type` applies to every sub-query. `"standard"` (the default) returns results as the
 options you set specify. With `"dynamic"` only relevant results come back, so `count` is a
@@ -318,7 +331,7 @@ for place in result["data"].get("places", []):
     print(place["name"], place.get("distance"))
 ```
 
-The tool sets `user_location.type` to `"approximate"` itself.
+The tool sets `user_location.type` to `"approximate"` itself and leaves out blank fields.
 
 ## Extract (`OctenExtract`)
 
@@ -370,7 +383,7 @@ same dict and splits errors the same way as the vertical search tools above.
 
 | Model arguments | Constructor options |
 |---|---|
-| exactly one of `query` (max 500 characters) or `image_url` (a public https image URL with a domain name); `include_domains`, `exclude_domains` (up to 10 each, matched against each result's source page) | `count` (1-10, server default 5), `safesearch` (`"off"` or `"strict"`, server default `strict`), `timeout` |
+| exactly one of `query` (max 500 characters) or `image_url` (a public https image URL with a domain name); `include_domains`, `exclude_domains` (up to 10 each, matched against each result's source page), `user_location` | `count` (1-30, server default 5), `safesearch` (`"off"` or `"strict"`, server default `strict`), `timeout` |
 
 - **One input per call.** A call with both `query` and `image_url`, or with neither, is
   refused without a request and the model is told which to pass. The model can only pass an
