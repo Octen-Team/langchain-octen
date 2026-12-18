@@ -581,3 +581,15 @@ def test_wrapper_does_not_replace_an_unsupported_location_type(location: Any) ->
         with pytest.raises(Exception):
             wrapper.results("q", user_location=location)
     assert seen == []
+
+
+@pytest.mark.parametrize(
+    "location", [{"citty": ""}, {"citty": None}, {"city": "Paris", "citty": " "}]
+)
+def test_wrapper_leaves_unknown_location_keys_for_the_sdk(location: Any) -> None:
+    seen: List[Call] = []
+    wrapper = OctenSearchAPIWrapper(octen_api_key=KEY)
+    with patch("octen.core.http_client.HTTPClient.request", _fake_request(seen)):
+        with pytest.raises(Exception):
+            wrapper.results("q", user_location=location)
+    assert seen == []

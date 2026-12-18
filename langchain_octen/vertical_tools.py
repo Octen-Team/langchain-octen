@@ -131,6 +131,9 @@ class OctenUserLocation(BaseModel):
 _USER_LOCATION_DESCRIPTION = "The approximate location of the user."
 
 
+_LOCATION_FIELDS = ("city", "region", "country", "timezone")
+
+
 def _user_location(value: Any) -> Any:
     """Return the request's user_location, or ``None`` when no field has a value."""
     if isinstance(value, BaseModel):
@@ -142,7 +145,11 @@ def _user_location(value: Any) -> Any:
     fields = {
         key: item
         for key, item in value.items()
-        if key != "type" and item is not None and not (isinstance(item, str) and not item.strip())
+        if key != "type"
+        and not (
+            key in _LOCATION_FIELDS
+            and (item is None or (isinstance(item, str) and not item.strip()))
+        )
     }
     return {"type": "approximate", **fields} if fields else None
 
