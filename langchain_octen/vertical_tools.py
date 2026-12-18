@@ -137,7 +137,7 @@ def _user_location(value: Any) -> Any:
         value = value.model_dump()
     if value is None:
         return None
-    if not isinstance(value, Mapping):
+    if not isinstance(value, Mapping) or value.get("type") not in (None, "approximate"):
         return value  # sent as given, so the SDK rejects it rather than searching without it
     fields = {
         key: item
