@@ -34,7 +34,7 @@ from langchain_octen import (
 
 FAKE_API_KEY = "test-api-key-12345"
 FILTER_ARGS = frozenset({"query", "include_domains", "exclude_domains", "time_range", "language"})
-PREMIER_ARGS = frozenset({"query", "include_domains", "exclude_domains"})
+PREMIER_ARGS = frozenset({"query", "include_domains", "exclude_domains", "user_location"})
 PREMIER_OPTIONS: Dict[str, Any] = {
     "count": 3,
     "result_type": "dynamic",
@@ -68,7 +68,7 @@ CASES = [
         "octen_broad_search",
         ("search", "broad_search"),
         octen.BroadSearchResponse,
-        FILTER_ARGS,
+        FILTER_ARGS | {"user_location"},
         {"count": 3, "result_type": "dynamic", "highlight": {"enable": True},
          "full_content": {"enable": False}, "max_queries": 4},
     ),
@@ -116,7 +116,9 @@ CASES = [
         {"places": {"count": 1}, "web_search": {"enable": True}},
     ),
 ]
-FILTERED_CASES = [c for c in CASES if c.model_args == FILTER_ARGS]
+# By name: Broad also takes user_location, so its model_args differ from News and Business.
+FILTERED_NAMES = {"octen_broad_search", "octen_news_search", "octen_business_search"}
+FILTERED_CASES = [c for c in CASES if c.name in FILTERED_NAMES]
 PLACE = CASES[-1]
 PREMIER = CASES[4]
 
@@ -1087,3 +1089,25 @@ def test_premier_description_names_the_model_args_only() -> None:
         assert name in description
     for name in ("count", "result_type", "full_content", "time_range", "language"):
         assert name not in description
+
+
+def test_user_location_wording_matches_the_sdk() -> None:
+    # Field wording shared with the SDKs and the MCP server (search user_location, 2026-12-17).
+    from langchain_octen.vertical_tools import OctenUserLocation
+
+    fields = OctenUserLocation.model_fields
+    assert OctenUserLocation.__doc__ == "The approximate location of the user."
+    assert fields["type"].description == (
+        "The kind of location. The only accepted value is approximate."
+    )
+    assert fields["city"].description == "Free text city name."
+    assert fields["region"].description == "Free text region, such as a state or province."
+    assert fields["country"].description == (
+        "A two-letter ISO 3166-1 alpha-2 country code, or a country name."
+    )
+    assert fields["timezone"].description == "An IANA time zone."
+    place = PLACE.tool_cls(octen_api_key=FAKE_API_KEY).args["user_location"]["description"]
+    assert (
+        place
+        == "The approximate location of the user. No distance is returned without coordinates."
+    )

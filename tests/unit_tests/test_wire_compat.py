@@ -23,6 +23,7 @@ from langchain_octen import (
     OctenBroadSearch,
     OctenBusinessSearch,
     OctenExtract,
+    OctenImageSearch,
     OctenNewsSearch,
     OctenPlaceSearch,
     OctenPulseSearch,
@@ -401,3 +402,151 @@ async def test_broad_search_sends_result_type_inside_search_options_only_async()
 
     assert endpoint == "/broad-search"
     assert body == BROAD_RESULT_TYPE_BODY
+
+
+# user_location: the expected bodies come from the API reference and the SDK's placement
+# (top level of /search, /search-premier and /image-search; search_options of /broad-search),
+# checked against production on 2026-12-17.
+LOCATION = {"city": "San Francisco", "region": "California", "country": "US"}
+SENT_LOCATION = {"type": "approximate", **LOCATION}
+TOP_LEVEL_TOOLS = {
+    "web": (lambda: OctenSearchResults(octen_api_key=KEY, max_results=3), "/search"),
+    "premier": (lambda: OctenSearchPremier(octen_api_key=KEY, count=3), "/search-premier"),
+    "image": (lambda: OctenImageSearch(octen_api_key=KEY, count=3), "/image-search"),
+}
+
+
+def _broad() -> OctenBroadSearch:
+    return OctenBroadSearch(octen_api_key=KEY, count=2, max_queries=3)
+
+
+def _with_location(base: Dict[str, Any]) -> Dict[str, Any]:
+    return {**base, "user_location": SENT_LOCATION}
+
+
+def _broad_with_location(base: Dict[str, Any]) -> Dict[str, Any]:
+    options = {**base.get("search_options", {}), "user_location": SENT_LOCATION}
+    return {**base, "search_options": options}
+
+
+@pytest.mark.parametrize("name", sorted(TOP_LEVEL_TOOLS))
+def test_user_location_is_sent_at_the_top_level(name: str) -> None:
+    make, path = TOP_LEVEL_TOOLS[name]
+    _, base = _post_body(make(), {"query": "q"})
+    endpoint, body = _post_body(make(), {"query": "q", "user_location": LOCATION})
+
+    assert endpoint == path
+    assert body == _with_location(base)
+
+
+@pytest.mark.parametrize("name", sorted(TOP_LEVEL_TOOLS))
+@pytest.mark.asyncio
+async def test_user_location_is_sent_at_the_top_level_async(name: str) -> None:
+    make, path = TOP_LEVEL_TOOLS[name]
+    _, base = await _post_body_async(make(), {"query": "q"})
+    endpoint, body = await _post_body_async(make(), {"query": "q", "user_location": LOCATION})
+
+    assert endpoint == path
+    assert body == _with_location(base)
+
+
+def test_broad_search_sends_user_location_inside_search_options_only() -> None:
+    _, base = _post_body(_broad(), {"query": "q"})
+    endpoint, body = _post_body(_broad(), {"query": "q", "user_location": LOCATION})
+
+    assert endpoint == "/broad-search"
+    assert body == _broad_with_location(base)
+    assert "user_location" not in body
+
+
+@pytest.mark.asyncio
+async def test_broad_search_sends_user_location_inside_search_options_only_async() -> None:
+    _, base = await _post_body_async(_broad(), {"query": "q"})
+    endpoint, body = await _post_body_async(_broad(), {"query": "q", "user_location": LOCATION})
+
+    assert endpoint == "/broad-search"
+    assert body == _broad_with_location(base)
+    assert "user_location" not in body
+
+
+def test_image_search_by_url_sends_user_location_at_the_top_level() -> None:
+    make, _ = TOP_LEVEL_TOOLS["image"]
+    args = {"image_url": "https://example.com/a.png"}
+    _, base = _post_body(make(), args)
+    _, body = _post_body(make(), {**args, "user_location": LOCATION})
+
+    assert body == _with_location(base)
+
+
+EMPTY_LOCATIONS = [{}, {"city": ""}, {"city": "  ", "region": None, "timezone": "\t"}]
+
+
+@pytest.mark.parametrize("name", sorted(TOP_LEVEL_TOOLS))
+@pytest.mark.parametrize("location", EMPTY_LOCATIONS)
+def test_empty_user_location_is_not_sent(name: str, location: Dict[str, Any]) -> None:
+    make, _ = TOP_LEVEL_TOOLS[name]
+    _, base = _post_body(make(), {"query": "q"})
+    _, body = _post_body(make(), {"query": "q", "user_location": location})
+
+    assert body == base
+
+
+@pytest.mark.parametrize("location", EMPTY_LOCATIONS)
+def test_empty_user_location_is_not_sent_by_broad_search(location: Dict[str, Any]) -> None:
+    _, base = _post_body(_broad(), {"query": "q"})
+    _, body = _post_body(_broad(), {"query": "q", "user_location": location})
+
+    assert body == base
+
+
+@pytest.mark.parametrize("name", sorted(TOP_LEVEL_TOOLS))
+def test_blank_user_location_fields_are_dropped(name: str) -> None:
+    make, _ = TOP_LEVEL_TOOLS[name]
+    location = {"city": "  ", "country": "US", "region": " Bavaria "}
+    _, body = _post_body(make(), {"query": "q", "user_location": location})
+
+    # Blank fields are dropped; other values are sent as given (R1).
+    assert body["user_location"] == {"type": "approximate", "country": "US", "region": " Bavaria "}
+
+
+def test_user_location_type_from_the_model_is_sent_as_approximate() -> None:
+    make, _ = TOP_LEVEL_TOOLS["web"]
+    location = {"type": "approximate", "city": "Paris"}
+    _, body = _post_body(make(), {"query": "q", "user_location": location})
+
+    assert body["user_location"] == {"type": "approximate", "city": "Paris"}
+
+
+def test_place_search_no_longer_sends_an_empty_user_location() -> None:
+    tool = OctenPlaceSearch(octen_api_key=KEY)
+    _, body = _post_body(tool, {"query": "q", "user_location": {"city": ""}})
+
+    assert "user_location" not in body
+
+
+def _no_request(tool: Any, args: Dict[str, Any]) -> Any:
+    seen: List[Call] = []
+    with patch("octen.core.http_client.HTTPClient.request", _fake_request(seen)):
+        result = tool.invoke(args)
+    assert seen == []
+    return result
+
+
+@pytest.mark.parametrize("name", sorted(TOP_LEVEL_TOOLS))
+@pytest.mark.parametrize(
+    "location", [{"citty": "Paris"}, {"type": "exact"}, "San Francisco"], ids=repr
+)
+def test_bad_user_location_goes_back_to_the_model(name: str, location: Any) -> None:
+    make, _ = TOP_LEVEL_TOOLS[name]
+
+    result = _no_request(make(), {"query": "q", "user_location": location})
+
+    assert isinstance(result, str)
+    assert "user_location" in result
+
+
+def test_bad_user_location_goes_back_to_the_model_from_broad_search() -> None:
+    result = _no_request(_broad(), {"query": "q", "user_location": "San Francisco"})
+
+    assert isinstance(result, str)
+    assert "user_location" in result

@@ -37,7 +37,9 @@ from typing_extensions import Annotated, Literal, get_args
 from langchain_octen._client import MAY_HAVE_BEEN_SENT, classify
 from langchain_octen.vertical_tools import (
     _PLACEHOLDER_QUERY,
+    _USER_LOCATION_DESCRIPTION,
     Language,
+    OctenUserLocation,
     _is_rfc3339,
     _OctenVerticalTool,
     logger,
@@ -224,6 +226,9 @@ class OctenImageSearchInput(BaseModel):
         max_length=_IMAGE_MAX_DOMAINS,
         description="Drop images whose source page is on these domains. Up to 10.",
     )
+    user_location: Optional[OctenUserLocation] = Field(
+        default=None, description=_USER_LOCATION_DESCRIPTION
+    )
 
     _check_query = field_validator("query", mode="after")(_not_blank)
 
@@ -338,10 +343,11 @@ class OctenImageSearch(_OctenVerticalTool):
         image_url: Optional[str] = None,
         include_domains: _Domains = None,
         exclude_domains: _Domains = None,
+        user_location: Optional[OctenUserLocation] = None,
         *,
         run_manager: Optional[CallbackManagerForToolRun] = None,
     ) -> Dict[str, Any]:
-        args = {"query": query, "image_url": image_url}
+        args = {"query": query, "image_url": image_url, "user_location": user_location}
         domains = {"include_domains": include_domains, "exclude_domains": exclude_domains}
         token = _CURRENT_IMAGE_URL.set(image_url)
         try:
@@ -355,10 +361,11 @@ class OctenImageSearch(_OctenVerticalTool):
         image_url: Optional[str] = None,
         include_domains: _Domains = None,
         exclude_domains: _Domains = None,
+        user_location: Optional[OctenUserLocation] = None,
         *,
         run_manager: Optional[AsyncCallbackManagerForToolRun] = None,
     ) -> Dict[str, Any]:
-        args = {"query": query, "image_url": image_url}
+        args = {"query": query, "image_url": image_url, "user_location": user_location}
         domains = {"include_domains": include_domains, "exclude_domains": exclude_domains}
         token = _CURRENT_IMAGE_URL.set(image_url)
         try:

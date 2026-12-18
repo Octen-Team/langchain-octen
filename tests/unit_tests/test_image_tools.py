@@ -184,7 +184,9 @@ IMAGE_OPTIONS: Dict[str, Any] = {"count": 3, "safesearch": "off"}
 def test_image_name_and_model_args() -> None:
     tool = _image()
     assert tool.name == "octen_image_search"
-    assert set(tool.args) == {"query", "image_url", "include_domains", "exclude_domains"}
+    assert set(tool.args) == {
+        "query", "image_url", "include_domains", "exclude_domains", "user_location"
+    }
 
 
 def test_image_description_names_inputs_and_no_developer_option() -> None:
@@ -270,7 +272,9 @@ def test_image_forwarded_names_are_sdk_parameters() -> None:
     from octen.async_client import AsyncImageSearchResource
     from octen.resources.image_search import ImageSearchResource
 
-    sent = {"query", "image_url", "include_domains", "exclude_domains", "timeout"} | set(
+    sent = {
+        "query", "image_url", "include_domains", "exclude_domains", "user_location", "timeout"
+    } | set(
         _image()._developer_options
     )
     for cls in (ImageSearchResource, AsyncImageSearchResource):
