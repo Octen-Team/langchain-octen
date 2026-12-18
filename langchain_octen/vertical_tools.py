@@ -12,7 +12,7 @@ import logging
 import math
 import re
 from datetime import datetime
-from typing import Any, ClassVar, Dict, List, Literal, Optional, Tuple, Type, Union
+from typing import Any, ClassVar, Dict, List, Literal, Mapping, Optional, Tuple, Type, Union
 
 import octen
 from langchain_core.callbacks import (
@@ -131,13 +131,17 @@ class OctenUserLocation(BaseModel):
 _USER_LOCATION_DESCRIPTION = "The approximate location of the user."
 
 
-def _user_location(value: Any) -> Optional[Dict[str, Any]]:
+def _user_location(value: Any) -> Any:
     """Return the request's user_location, or ``None`` when no field has a value."""
     if isinstance(value, BaseModel):
         value = value.model_dump()
+    if value is None:
+        return None
+    if not isinstance(value, Mapping):
+        return value  # sent as given, so the SDK rejects it rather than searching without it
     fields = {
         key: item
-        for key, item in (value or {}).items()
+        for key, item in value.items()
         if key != "type" and item is not None and not (isinstance(item, str) and not item.strip())
     }
     return {"type": "approximate", **fields} if fields else None

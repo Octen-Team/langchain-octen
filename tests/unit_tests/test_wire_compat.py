@@ -561,3 +561,13 @@ def test_wrapper_does_not_drop_a_non_string_location_field() -> None:
         with pytest.raises(Exception):
             wrapper.results("q", user_location={"city": 123, "country": "US"})
     assert seen == []
+
+
+@pytest.mark.parametrize("location", [False, 0, [], "Paris"])
+def test_wrapper_does_not_drop_a_location_that_is_not_an_object(location: Any) -> None:
+    seen: List[Call] = []
+    wrapper = OctenSearchAPIWrapper(octen_api_key=KEY)
+    with patch("octen.core.http_client.HTTPClient.request", _fake_request(seen)):
+        with pytest.raises(Exception):
+            wrapper.results("q", user_location=location)
+    assert seen == []
