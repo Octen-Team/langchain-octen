@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.4
+
+### Changed
+
+- **Broad Search** now decides how many sub-queries to run based on what the question needs, up
+  to 10 by default (previously 5). `/broad-search` returns up to 10 results per sub-query by
+  default (previously 5), and pages found by several sub-queries are no longer repeated. To
+  keep the previous limits, set `max_queries` and `count` to 5.
+- `OctenBroadSearch`: the tool description now says that results are deduplicated across
+  groups.
+
 ## 0.4.3
 
 ### Added

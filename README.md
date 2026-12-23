@@ -244,7 +244,7 @@ for r in result["data"]["results"]:
 ### Broad Search (`OctenBroadSearch`)
 
 Expands one question into several sub-queries, searches them concurrently, and returns the
-results grouped per sub-query (`data.queries`, `data.search_results`; not deduplicated).
+results grouped by sub-query (`data.queries`, `data.search_results`; deduplicated across groups).
 
 | Model arguments | Constructor options |
 |---|---|
