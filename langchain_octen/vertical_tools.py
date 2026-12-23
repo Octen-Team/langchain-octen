@@ -509,8 +509,8 @@ class OctenBroadSearch(_OctenVerticalTool):
         'and references from the conversation first: "how does it compare to the other '
         'one" is a useless query. Do NOT pre-split it into sub-queries; that is this '
         "tool's job. Domain, language and time_range filters apply to every sub-query.\n\n"
-        "RESULTS are grouped per sub-query and NOT deduplicated: the same URL may appear "
-        "under several sub-queries."
+        "RESULTS are grouped by sub-query and deduplicated across groups: a page returned "
+        "by several sub-queries appears only in the first group that returned it."
     )
     args_schema: Type[BaseModel] = OctenBroadSearchInput
 
